@@ -6,6 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 use serde_json::{Map, Value, json};
 
+use crate::words::say;
 use crate::bank::{Bank, Pending, Place, Pos, Record, parse_pos, pos_text};
 
 const PROTOCOL: u32 = 2;
@@ -190,7 +191,7 @@ impl Client<'_> {
         match (code, status.as_str()) {
             (200..=299, "SYNCED") => Ok(v),
             (401 | 403, _) => Err(Stop::Refused(match word("reason") {
-                r if r.is_empty() || r.contains("token") => "clave incorrecta".into(),
+                r if r.is_empty() || r.contains("token") => say("wrong key").into(),
                 r => r,
             })),
             (409, "STALE_GENERATION") => Err(Stop::Generation(v.get("generation").and_then(Value::as_i64).unwrap_or(-1))),
@@ -202,8 +203,8 @@ impl Client<'_> {
                 r if r.is_empty() => status.clone(),
                 r => r,
             })),
-            (300..=399, _) => Err(Stop::Refused("esa URL redirige a otra; poné la definitiva (¿https?)".into())),
-            (404 | 405 | 410 | 501, _) | (200..=299, _) => Err(Stop::Refused("esa URL no es un servidor CMSync".into())),
+            (300..=399, _) => Err(Stop::Refused(say("that URL redirects to another; enter the final one (https?)").into())),
+            (404 | 405 | 410 | 501, _) | (200..=299, _) => Err(Stop::Refused(say("that URL is not a CMSync server").into())),
             _ => Err(Stop::Unreachable(format!("HTTP {code}"))),
         }
     }
@@ -231,7 +232,7 @@ impl Client<'_> {
             Err(Stop::Malformed(why)) => {
                 // Alone and still refused: a clock that runs ahead would refuse them all.
                 if why.contains("future") {
-                    return Err(Stop::Refused("la hora de tu PC está adelantada".into()));
+                    return Err(Stop::Refused(say("your computer's clock is ahead").into()));
                 }
                 done.refused += 1;
                 done.sent.extend(changes.iter().map(|c| (c.0.clone(), c.1.clone())));

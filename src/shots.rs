@@ -20,10 +20,14 @@ pub struct Fake {
 
 impl Fake {
     pub fn new() -> Self {
+        Self::speaking(include_str!("../assets/chesttracker/lang/es_ar.json"))
+    }
+
+    fn speaking(lang: &str) -> Self {
         let widths = std::env::var("CT_WIDTHS").ok().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok());
         Self {
             settings: RefCell::default(),
-            lang: serde_json::from_str(include_str!("../assets/chesttracker/lang/es_ar.json")).unwrap(),
+            lang: serde_json::from_str(lang).unwrap(),
             widths: widths.unwrap_or(Value::Null),
         }
     }
@@ -275,4 +279,31 @@ fn marks_go_when_their_time_is_over() {
     st.now = since + 60_000;
     st.expire(host);
     assert!(st.active.is_none());
+}
+
+#[test]
+fn an_english_game_has_an_english_menu() {
+    let host = &Fake::speaking(include_str!("../assets/chesttracker/lang/en_us.json"));
+    for size in [[320.0, 240.0], SIZE] {
+        let st = &mut state(host);
+        for (page, text) in [
+            ("Containers", "Everywhere"),
+            ("Ender chests", "ALL"),
+            ("Sync", "Sync with other players"),
+            ("Highlight", "Preview"),
+            ("Path", "Show the path"),
+            ("General", "Show coordinates"),
+        ] {
+            let name = format!("en-{}-{page}", size[0]);
+            let ops = paint(st, host, size, [0.0; 2], &name);
+            st.press(host, find(&ops, page), 0, 0);
+            st.release(0);
+            let ops = paint(st, host, size, [0.0; 2], &name);
+            find(&ops, text);
+            for o in &ops {
+                let s = o["text"].as_str().unwrap_or("");
+                assert!(!s.contains(['á', 'é', 'í', 'ó', 'ú', 'ñ', '¿']), "{s}");
+            }
+        }
+    }
 }

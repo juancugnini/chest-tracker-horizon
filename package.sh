@@ -12,7 +12,7 @@ mkdir -p "$root/dist"
 python3 -I - "$root" "$root/dist/chesttracker-$version.hmod" <<'PY'
 import os, sys, zipfile
 root, out = sys.argv[1], sys.argv[2]
-files = ["horizon-mod.toml", "Cargo.toml", "Cargo.lock", "README.md"]
+files = ["horizon-mod.toml", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE"]
 for d in ("src", "assets"):
     for dp, _, fs in os.walk(os.path.join(root, d)):
         files += [os.path.relpath(os.path.join(dp, f), root) for f in fs]

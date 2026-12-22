@@ -8,6 +8,7 @@ use mod_api::client::widgets::{Outcome, TextField, WidgetId, Widgets};
 use mod_api::{ClientHost, DrawContext, SettingKind, SettingSpec, SettingValue};
 use serde_json::Value;
 
+use crate::words::{say, with};
 use crate::bank::Pos;
 use crate::index::{Search, Total};
 use crate::look::{self, Look, Rect, inside, over};
@@ -30,20 +31,20 @@ pub enum Page {
 
 /// The sidebar: a heading, or a page with its icon (of Sunset's icon font).
 const SIDEBAR: [(&str, Option<(Page, &str)>); 9] = [
-    ("Buscar", None),
-    ("Cofres", Some((Page::Items, "\u{e155}"))),
+    ("Search", None),
+    ("Containers", Some((Page::Items, "\u{e155}"))),
     ("Ender chests", Some((Page::Ender, "\u{e53b}"))),
-    ("Compartir", None),
+    ("Share", None),
     ("Sync", Some((Page::Sync, "\u{e157}"))),
-    ("Ajustes", None),
-    ("Resaltado", Some((Page::Highlight, "\u{e1dd}"))),
-    ("Caminito", Some((Page::Path, "\u{e3bd}"))),
+    ("Settings", None),
+    ("Highlight", Some((Page::Highlight, "\u{e1dd}"))),
+    ("Path", Some((Page::Path, "\u{e3bd}"))),
     ("General", Some((Page::General, "\u{e1b1}"))),
 ];
 
 impl Page {
     fn title(self) -> &'static str {
-        SIDEBAR.iter().find(|r| r.1.is_some_and(|p| p.0 == self)).map_or("", |r| r.0)
+        SIDEBAR.iter().find(|r| r.1.is_some_and(|p| p.0 == self)).map_or("", |r| say(r.0))
     }
 
     /// The settings it shows.
@@ -217,11 +218,11 @@ fn dimension_name(key: &str) -> String {
 impl State {
     pub fn sync_line(&self) -> String {
         if self.server_id.is_none() {
-            "solo funciona en servidores, no en un jugador".into()
+            say("only works on servers, not in singleplayer").into()
         } else if !self.sync.config.enabled {
-            "apagado".into()
+            say("off").into()
         } else if self.sync.status.is_empty() {
-            "conectando...".into()
+            say("connecting...").into()
         } else {
             self.sync.status.clone()
         }
@@ -283,7 +284,7 @@ impl State {
         if config.enabled && sync::base_url(&config.url).is_none() {
             self.sync.good = false;
             self.screens.enabled = self.sync.config.enabled;
-            self.sync.status = "la URL no es válida (ejemplo: https://sync.ejemplo.com)".into();
+            self.sync.status = say("the URL is not valid (example: https://sync.example.com)").into();
             return;
         }
         let moved = self.sync_id();
@@ -340,6 +341,7 @@ impl State {
     // ---- drawing -------------------------------------------------------------------------
 
     pub fn draw_screen(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2]) {
+        crate::words::follow(host);
         self.screens.hots.clear();
         self.screens.sliders.clear();
         self.screens.fields.clear();
@@ -360,7 +362,7 @@ impl State {
         look.across(px + side + 1.0, py + 26.0, pw - side - 2.0);
         if let Some(id) = self.screens.search {
             let fw = (cw * 0.5).min(170.0);
-            let hint = "Nombre, encantamiento, poción...";
+            let hint = say("Name, enchantment, potion...");
             self.draw_field(look, id, [x + cw - fw, py + 6.0, fw, 15.0], hint, Some("\u{e155}"), false);
         }
         let area = [x, py + 34.0, cw, ph - 42.0];
@@ -375,6 +377,7 @@ impl State {
         look.rounded([x + 12.0, y + 20.0, 14.0, 1.7], 0.8, look::ACCENT);
         let mut at = y + 30.0;
         for (name, page) in SIDEBAR {
+            let name = say(name);
             let Some((page, icon)) = page else {
                 look.text(name, [x + 10.0, at + 2.0], look::DIM, false);
                 at += 12.0;
@@ -396,11 +399,11 @@ impl State {
         if at + 24.0 < y + h {
             let on = self.sync.config.enabled && self.server_id.is_some();
             let (color, sync) = match (on, self.sync.good) {
-                (false, _) => (look::DIM, "Sync apagado"),
-                (_, true) => (look::GOOD, "Sincronizado"),
-                (_, false) => (look::WARN, "Sin sincronizar"),
+                (false, _) => (look::DIM, say("Sync off")),
+                (_, true) => (look::GOOD, say("Synced")),
+                (_, false) => (look::WARN, say("Not synced")),
             };
-            look.text(&format!("{} guardados", self.bank.count()), [x + 11.0, y + h - 24.0], look::DIM, false);
+            look.text(&with("{} saved", &[&self.bank.count()]), [x + 11.0, y + h - 24.0], look::DIM, false);
             look.rounded([x + 11.0, y + h - 11.0, 4.0, 4.0], 2.0, color);
             look.text(sync, [x + 18.0, y + h - 13.0], look::DIM, false);
         }
@@ -498,7 +501,7 @@ impl State {
         self.refresh_grid();
         // On the right, what to do with the search; on the left, where to look.
         let typed = !self.value(self.screens.search).is_empty();
-        let (clear, mark) = if w < 270.0 { ("Quitar", "Marcar") } else { ("Quitar marcas", "Marcar todos") };
+        let (clear, mark) = if w < 270.0 { (say("Clear"), say("Mark")) } else { (say("Clear marks"), say("Mark all")) };
         let mut right = x + w;
         for (label, on, action) in [(clear, self.active.is_some(), Action::Clear), (mark, typed, Action::Mark)] {
             let cw = look.chip_width(label);
@@ -509,7 +512,7 @@ impl State {
         let mut top = y + CHIP + GAP;
         if self.scope() == Scope::Ender {
             if self.screens.picking {
-                self.chip(look, [x, y, look.chip_width("Volver"), CHIP], "Volver", true, Some(Action::Players));
+                self.chip(look, [x, y, look.chip_width(say("Back")), CHIP], say("Back"), true, Some(Action::Players));
                 self.draw_owners(look, [x, top, w, h - (top - y)]);
                 return Vec::new();
             }
@@ -519,17 +522,17 @@ impl State {
             return name.map_or(tip, |n| vec![n]);
         } else {
             let mut left = x;
-            for (label, scope) in [(dimension_name(&self.dim), Scope::Here), ("Todo".to_string(), Scope::All)] {
+            for (label, scope) in [(dimension_name(&self.dim), Scope::Here), (say("Everywhere").to_string(), Scope::All)] {
                 let cw = look.chip_width(&label).min((right - left).max(20.0));
                 self.chip(look, [left, y, cw, CHIP], &label, self.screens.scope == scope, Some(Action::Scope(scope)));
                 left += cw + 4.0;
             }
             let bar = [x, top, w, 17.0];
             look.rounded(bar, 4.0, look::CARD);
-            let text = if self.radius > 0.0 { format!("Hasta {:.0} m", self.radius) } else { "Sin límite".to_string() };
-            look.text("Distancia", [x + 7.0, top + 5.0], look::TEXT, false);
-            let from = x + 14.0 + look.width("Distancia", false);
-            let tw = look.width("Hasta 1000 m", false);
+            let text = if self.radius > 0.0 { with("Up to {} m", &[&self.radius.round()]) } else { say("No limit").to_string() };
+            look.text(say("Distance"), [x + 7.0, top + 5.0], look::TEXT, false);
+            let from = x + 14.0 + look.width(say("Distance"), false);
+            let tw = look.width(&with("Up to {} m", &[&1000]), false);
             look.text(&text, [x + w - 7.0 - tw, top + 5.0], look::DIM, false);
             self.slider(look, [from, top + 4.0, x + w - 14.0 - tw - from, 9.0], self.radius / crate::RADIUS_MAX, Slide::Range("distance".into()), None);
             top += 17.0 + GAP;
@@ -548,9 +551,9 @@ impl State {
     fn owner_name(&self, key: &str) -> String {
         let uuid = key.rsplit('/').next().unwrap_or("");
         if uuid == self.me.uuid {
-            format!("{} (vos)", self.me.name)
+            with("{} (you)", &[&self.me.name])
         } else {
-            self.bank.owners.get(uuid).cloned().unwrap_or_else(|| format!("jugador {}", uuid.get(..8).unwrap_or(uuid)))
+            self.bank.owners.get(uuid).cloned().unwrap_or_else(|| with("player {}", &[&uuid.get(..8).unwrap_or(uuid)]))
         }
     }
 
@@ -567,8 +570,8 @@ impl State {
         const SIDE: f32 = 17.0;
         let owners = self.ender_owners();
         self.screens.owners = owners.iter().map(|o| o.1.clone()).collect();
-        let all = look.chip_width("ALL");
-        self.chip(look, [x, y + 1.5, all, CHIP], "ALL", self.screens.owner.is_none(), Some(Action::Player(0)));
+        let all = look.chip_width(say("ALL"));
+        self.chip(look, [x, y + 1.5, all, CHIP], say("ALL"), self.screens.owner.is_none(), Some(Action::Player(0)));
         let (mut at, mut row) = ([x + all + 5.0, y], 0);
         let mut hovered = None;
         let count = owners.len();
@@ -617,7 +620,7 @@ impl State {
         self.screens.scroll = self.screens.scroll.clamp(0.0, (content - area).max(0.0));
         // Whole rows only, so nothing is pressed through the list's edge.
         let skip = (self.screens.scroll / row).ceil() as usize;
-        let names = std::iter::once(("Todos los jugadores".to_string(), None)).chain(owners.into_iter().map(|o| (o.0, Some(o.1))));
+        let names = std::iter::once((say("All players").to_string(), None)).chain(owners.into_iter().map(|o| (o.0, Some(o.1))));
         for (n, (name, key)) in names.enumerate().skip(skip) {
             let rect = [x, top + (n - skip) as f32 * row, w, row - 3.0];
             if rect[1] + row > top + area + 3.0 {
@@ -643,10 +646,10 @@ impl State {
         self.screens.scroll = self.screens.scroll.clamp(0.0, (content - area[3]).max(0.0));
         if self.screens.totals.is_empty() {
             let text = match self.scope() {
-                _ if self.bank.count() == 0 => "Todavía no hay nada guardado: abrí un cofre",
-                Scope::Ender => "Nada coincide en los ender chests conocidos",
-                _ if self.radius > 0.0 => "Nada coincide a esa distancia",
-                _ => "Nada coincide",
+                _ if self.bank.count() == 0 => say("Nothing saved yet: open a chest"),
+                Scope::Ender => say("No match in the ender chests known"),
+                _ if self.radius > 0.0 => say("No match within that distance"),
+                _ => say("No match"),
             };
             let tw = look.width(text, false);
             look.text(text, [x + (w - tw) / 2.0, top + (h / 2.0 - 4.0).min(40.0)], look::DIM, false);
@@ -691,7 +694,7 @@ impl State {
         if let Some(extra) = self.index.kind(&t.kind).and_then(|_| enchantments(&t.kind)) {
             out.extend(extra);
         }
-        out.push(format!("{} en {} contenedor{}", t.count, t.containers, if t.containers == 1 { "" } else { "es" }));
+        out.push(if t.containers == 1 { with("{} in 1 container", &[&t.count]) } else { with("{} in {} containers", &[&t.count, &t.containers]) });
         let mut places: Vec<_> = self
             .index
             .hits(&Search::Kind(t.kind.clone()))
@@ -710,9 +713,10 @@ impl State {
         places.sort_by(|a, b| a.0.total_cmp(&b.0));
         let more = places.len().saturating_sub(5);
         for (d, h) in places.into_iter().take(5) {
-            let inside = if h.nested { ", en shulker" } else { "" };
+            let inside = if h.nested { say(", in a shulker box") } else { "" };
             out.push(if is_ender(&h.key) {
-                format!("  {}: ender chest de {}{inside}", h.count, self.owner_name(&h.key))
+                let whose = if h.key.ends_with(&self.me.uuid) { say("your ender chest").to_string() } else { with("{}'s ender chest", &[&self.owner_name(&h.key)]) };
+                format!("  {}: {whose}{inside}", h.count)
             } else {
                 let at = if d.is_finite() { format!("{d:.0} m") } else { dimension_name(&h.key) };
                 let place = if coords { format!(" ({} {} {})", h.pos[0], h.pos[1], h.pos[2]) } else { String::new() };
@@ -720,9 +724,9 @@ impl State {
             });
         }
         if more > 0 {
-            out.push(format!("  y {more} más"));
+            out.push(format!("  {}", with("and {} more", &[&more])));
         }
-        out.push("Click: marcar estos cofres".into());
+        out.push(say("Click: mark these containers").into());
         out
     }
 
@@ -817,7 +821,7 @@ impl State {
             }
             SettingKind::Range { min, max, default, .. } => {
                 let now = host.setting_f64(key).unwrap_or(*default);
-                let text = if key == "distance" && now == 0.0 { "Sin límite".to_string() } else { format!("{now}") };
+                let text = if key == "distance" && now == 0.0 { say("No limit").to_string() } else { format!("{now}") };
                 end -= look.width(&text, false);
                 look.text(&text, [end, y + 4.5], look::ACCENT, false);
                 self.slider(look, [x + 7.0, y + 19.0, w - 14.0, 9.0], (now - min) / (max - min), Slide::Range(key.to_string()), Some(area));
@@ -859,10 +863,10 @@ impl State {
     fn draw_sync(&mut self, look: &mut Look, [x, mut y, w, _]: Rect, area: Rect) -> f32 {
         let on = self.screens.enabled;
         let color = if !self.sync.config.enabled { look::DIM } else if self.sync.good { look::GOOD } else { look::WARN };
-        let lines = look.wrap(&format!("Estado: {}", self.sync_line()), w - 24.0);
+        let lines = look.wrap(&with("Status: {}", &[&self.sync_line()]), w - 24.0);
         let h = 20.0 + lines.len() as f32 * 10.0;
         look.rounded([x, y, w, h], 4.0, look::CARD);
-        look.text("Sincronizar con otros jugadores", [x + 7.0, y + 4.5], look::TEXT, true);
+        look.text(say("Sync with other players"), [x + 7.0, y + 4.5], look::TEXT, true);
         look.switch([x + w - 26.0, y + 3.0], on);
         look.across(x + 7.0, y + 15.5, w - 14.0);
         look.rounded([x + 7.0, y + 21.0, 4.0, 4.0], 2.0, color);
@@ -875,9 +879,9 @@ impl State {
         y += h + GAP;
 
         let fields = [
-            (self.screens.url, "URL del servidor", "https://sync.ejemplo.com"),
-            (self.screens.token, "Clave", "la misma para todos"),
-            (self.screens.server, "Id de este servidor de Minecraft", "igual para todos"),
+            (self.screens.url, say("Server URL"), say("https://sync.example.com")),
+            (self.screens.token, say("Key"), say("the same for everyone")),
+            (self.screens.server, say("Id of this Minecraft server"), say("the same for everyone")),
         ];
         let h = fields.len() as f32 * 19.0 + 25.0;
         look.rounded([x, y, w, h], 4.0, look::CARD);
@@ -892,9 +896,9 @@ impl State {
             }
             y += 19.0;
         }
-        let bw = look.chip_width("Guardar");
+        let bw = look.chip_width(say("Save"));
         let save = [x + w - 7.0 - bw, y, bw, CHIP];
-        look.chip(save, "Guardar", true, true);
+        look.chip(save, say("Save"), true, true);
         self.press_in(save, area, Action::Save);
         y + 19.0 + GAP
     }
@@ -1021,11 +1025,11 @@ impl State {
 /// Two little chests with the highlight as it is set: the item loose, and inside a shulker.
 fn draw_preview(look: &mut Look, [x, y, w, h]: Rect, area: Rect) -> f32 {
     look.rounded([x, y, w, h], 4.0, look::CARD);
-    look.text("Vista previa", [x + 7.0, y + 4.5], look::TEXT, true);
+    look.text(say("Preview"), [x + 7.0, y + 4.5], look::TEXT, true);
     let style = style::Style::read(look.host);
     if let Some(clip) = inside([x, y, w, h], area) {
         let _ = look.draw.push_clip(clip);
-        for (i, (label, nested)) in [("Suelto", false), ("En un shulker", true)].into_iter().enumerate() {
+        for (i, (label, nested)) in [(say("Loose"), false), (say("In a shulker box"), true)].into_iter().enumerate() {
             let middle = x + w * (0.3 + 0.4 * i as f32);
             // Seen from a corner, a little from above.
             let flat = |p: [f64; 3]| {

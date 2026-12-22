@@ -3,6 +3,8 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use crate::words::{say, with};
+
 /// A quoted value of a curl config file. Control characters can't be in any value here.
 fn quoted(s: &str) -> String {
     let mut out = String::from("\"");
@@ -49,13 +51,13 @@ pub fn call(url: &str, token: &str, body: Option<&str>) -> Result<(u16, Vec<u8>)
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // no console window
     }
-    let mut child = cmd.spawn().map_err(|e| format!("no pude ejecutar curl ({e}); hay que tenerlo instalado"))?;
+    let mut child = cmd.spawn().map_err(|e| with("could not run curl ({}); it has to be installed", &[&e]))?;
     let wrote = child.stdin.take().map(|mut i| i.write_all(config(url, token, body).as_bytes()));
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         let why = String::from_utf8_lossy(&out.stderr);
         let why = why.trim().strip_prefix("curl: ").unwrap_or(why.trim()).chars().take(160).collect::<String>();
-        return Err(if why.is_empty() { "curl falló".into() } else { why });
+        return Err(if why.is_empty() { say("curl failed").into() } else { why });
     }
     if let Some(Err(e)) = wrote {
         return Err(e.to_string());
@@ -63,7 +65,7 @@ pub fn call(url: &str, token: &str, body: Option<&str>) -> Result<(u16, Vec<u8>)
     // The status is the last three bytes.
     let mut bytes = out.stdout;
     let code = bytes.split_off(bytes.len().saturating_sub(3));
-    let code = std::str::from_utf8(&code).ok().and_then(|c| c.parse().ok()).ok_or("respuesta sin estado HTTP")?;
+    let code = std::str::from_utf8(&code).ok().and_then(|c| c.parse().ok()).ok_or(say("an answer with no HTTP status"))?;
     Ok((code, bytes))
 }
 

@@ -16,6 +16,7 @@ mod style;
 mod sync;
 mod time;
 mod ui;
+mod words;
 mod world;
 
 use std::collections::{BTreeMap, HashSet};
@@ -35,6 +36,7 @@ use serde_json::{Value, json};
 use bank::{Bank, Pos, Record};
 use index::{Hit, Index, Search};
 use sync::{Identity, Job, Outcome, Worker};
+use words::{say, with};
 
 pub const ID: &str = "chesttracker";
 
@@ -241,7 +243,7 @@ impl State {
             }
         };
         if self.locked {
-            self.said.push("[Chest Tracker] No pude leer lo guardado de este servidor; en esta sesión no voy a guardar para no pisarlo".into());
+            self.said.push(told(say("Could not read what is saved for this server; nothing will be saved this session, not to overwrite it")));
         }
         self.me = Identity { uuid: uuid_text(uuid), name, server_id: String::new(), mc: host.game_version().to_string() };
         self.server_id = id;
@@ -292,7 +294,7 @@ impl State {
         self.saved_at = self.now;
         match write_file(host, &format!("{world}/bank.json"), &self.bank.save()) {
             Ok(()) => self.bank.unsaved = false,
-            Err(e) => self.said.push(format!("[Chest Tracker] No pude guardar: {e}")),
+            Err(e) => self.said.push(told(&with("Could not save: {}", &[&e]))),
         }
     }
 
@@ -476,18 +478,19 @@ impl State {
         let elsewhere = hits.len() - here.len() - ender;
         let mut line = format!("[Chest Tracker] {}: ", active.label);
         match here.iter().copied().reduce(f64::min) {
-            Some(d) => line += &format!("{} contenedor{} marcado{}, el más cercano a {d:.0} m", here.len(), plural(here.len()), if here.len() == 1 { "" } else { "s" }),
-            None if self.radius > 0.0 => line += &format!("ningún contenedor a menos de {:.0} m", self.radius),
-            None => line += "ningún contenedor en esta dimensión",
+            Some(d) if here.len() == 1 => line += &with("1 container marked, {} m away", &[&d.round()]),
+            Some(d) => line += &with("{} containers marked, the nearest {} m away", &[&here.len(), &d.round()]),
+            None if self.radius > 0.0 => line += &with("no container within {} m", &[&self.radius.round()]),
+            None => line += say("no container in this dimension"),
         }
         if far > 0 {
-            line += &format!("; {far} más allá de los {:.0} m elegidos", self.radius);
+            line += &with("; {} beyond the {} m chosen", &[&far, &self.radius.round()]);
         }
         if elsewhere > 0 {
-            line += &format!("; {elsewhere} en otras dimensiones");
+            line += &with("; {} in other dimensions", &[&elsewhere]);
         }
         if ender > 0 {
-            line += "; también en un ender chest";
+            line += say("; also in an ender chest");
         }
         self.said.push(line);
     }
@@ -554,10 +557,10 @@ impl State {
         self.sync.failures = 0;
         self.sync.greeted = false;
         self.sync.told.clear();
-        self.sync.status = "conectando...".into();
+        self.sync.status = say("connecting...").into();
         self.sync.good = false;
         if let Err(e) = write_file(host, "sync.json", &self.sync.config.save()) {
-            self.sync.status = format!("no pude guardar la configuración: {e}");
+            self.sync.status = with("could not save the settings: {}", &[&e]);
         }
     }
 
@@ -574,7 +577,7 @@ impl State {
         }
         let Some(id) = self.sync_id() else { return };
         let Some(url) = url else {
-            self.sync.status = "la URL no es válida".into();
+            self.sync.status = say("the URL is not valid").into();
             return;
         };
         let every = (host.setting_f64("sync_seconds").unwrap_or(5.0).clamp(2.0, 120.0) * 1000.0) as u64;
@@ -637,12 +640,12 @@ impl State {
                     self.bank.merge_delete(&key, pos, &at);
                 }
                 self.sync.good = true;
-                self.sync.status = format!("sincronizado ({} contenedores en el servidor)", done.containers);
+                self.sync.status = with("synced ({} containers on the server)", &[&done.containers]);
                 if done.refused > 0 {
-                    self.sync.status += &format!("; {} no los aceptó", done.refused);
+                    self.sync.status += &with("; it refused {}", &[&done.refused]);
                 }
                 if first {
-                    self.said.push(format!("[Chest Tracker] Sync conectado: {} contenedores en el servidor", done.containers));
+                    self.said.push(told(&with("Sync connected: {} containers on the server", &[&done.containers])));
                 }
             }
             Outcome::Generation(now) => {
@@ -654,13 +657,13 @@ impl State {
                     if let Some(world) = &self.world {
                         let kept = write_file(host, &format!("{world}/bank-before-wipe.json"), &self.bank.save()).is_ok();
                         if !kept {
-                            self.fail("el servidor se vació, pero no pude guardar una copia de lo tuyo", 300_000);
+                            self.fail(say("the server was wiped, but a copy of what is yours could not be saved"), 300_000);
                             return;
                         }
                     }
                     self.bank.clear();
                     self.bank.generation = Some(now);
-                    self.said.push("[Chest Tracker] El servidor de sync se vació: empiezo de cero (dejé una copia en bank-before-wipe.json)".into());
+                    self.said.push(told(say("The sync server was wiped: starting over (a copy is in bank-before-wipe.json)")));
                 } else {
                     // A server set up anew counts from the start: it gets everything.
                     self.bank.send_all();
@@ -669,16 +672,16 @@ impl State {
             Outcome::Unreachable(why) => {
                 self.sync.failures = (self.sync.failures + 1).min(5);
                 let wait = (5000_u64 << (self.sync.failures - 1)).min(60_000);
-                self.fail(&format!("sin conexión: {why}"), wait);
+                self.fail(&with("no connection: {}", &[&why]), wait);
             }
             Outcome::Refused(why) => {
                 let hint = if why.contains("serverId") {
-                    format!(" (este servidor es \"{}\"; se cambia en la página Sync del menú)", self.sync_id().unwrap_or_default())
+                    with(" (this server is \"{}\"; change it on the menu's Sync page)", &[&self.sync_id().unwrap_or_default()])
                 } else {
                     String::new()
                 };
                 self.sync.failures = 1;
-                self.fail(&format!("el servidor lo rechazó: {why}{hint}"), 300_000);
+                self.fail(&(with("the server refused: {}", &[&why]) + &hint), 300_000);
             }
         }
     }
@@ -695,8 +698,9 @@ impl State {
     }
 }
 
-fn plural(n: usize) -> &'static str {
-    if n == 1 { "" } else { "es" }
+/// A line of the mod's for the chat.
+fn told(text: &str) -> String {
+    format!("[Chest Tracker] {text}")
 }
 
 /// The titles menus have when nobody named the block.
@@ -787,6 +791,7 @@ impl Hooks for ChestTracker {
         let Ok(mut guard) = self.state.try_lock() else { return };
         let st = &mut *guard;
         st.now = host.millis();
+        words::follow(host);
         let local = if host.on(ID) { host.local_player() } else { None };
         let Some(player) = local else {
             st.leave_world(host);
@@ -983,17 +988,15 @@ impl Hooks for ChestTracker {
         }
         let (verb, rest) = args.trim().split_once(' ').unwrap_or((args.trim(), ""));
         match verb {
-            "buscar" if !rest.trim().is_empty() => {
+            "search" | "buscar" if !rest.trim().is_empty() => {
                 st.start_search(host, Search::Words(item::query(rest)), rest.trim().to_string());
             }
-            "limpiar" => st.active = None,
-            "estado" => {
-                let line = format!(
-                    "[Chest Tracker] {} contenedores guardados, {} cambios por enviar. Sync: {}",
-                    st.bank.count(),
-                    st.bank.pending.len(),
-                    st.sync_line()
-                );
+            "clear" | "limpiar" => st.active = None,
+            "status" | "estado" => {
+                let line = told(&with(
+                    "{} containers saved, {} changes to send. Sync: {}",
+                    &[&st.bank.count(), &st.bank.pending.len(), &st.sync_line()],
+                ));
                 st.said.push(line);
             }
             "sync" => {
@@ -1003,7 +1006,7 @@ impl Hooks for ChestTracker {
                 let line = format!("[Chest Tracker] Sync: {}", st.sync_line());
                 st.said.push(line);
             }
-            _ => st.said.push("[Chest Tracker] /ct buscar <texto> | limpiar | estado | sync. El menú se abre con K".into()),
+            _ => st.said.push(told(say("/ct search <text> | clear | status | sync. The menu opens with K"))),
         }
         Flow::Cancel
     }

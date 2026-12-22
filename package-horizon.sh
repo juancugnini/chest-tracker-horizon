@@ -8,7 +8,7 @@ launcher="${HORIZON_LAUNCHER:-$HOME/Downloads/horizon-launcher}"
 home="${HORIZON_HOME:-$HOME/.local/share/horizon}"
 work="${WORK:-$HOME/.cache/chesttracker-build/horizon}/chesttracker"
 rm -rf "$work" && mkdir -p "$work" "$root/dist/horizon"
-cp -r "$root/horizon-mod.toml" "$root/Cargo.toml" "$root/Cargo.lock" "$root/README.md" "$root/src" "$root/assets" "$work/"
+cp -r "$root/horizon-mod.toml" "$root/Cargo.toml" "$root/Cargo.lock" "$root/README.md" "$root/LICENSE" "$root/src" "$root/assets" "$work/"
 out=$(python3 -I - "$work" "$root/dist/horizon" <<'PY'
 import json, os, re, sys, zipfile
 work, dist = sys.argv[1:]

@@ -53,7 +53,7 @@ minutes. Native mods run **outside any sandbox**, with your user's rights: insta
 ### Sunset
 
 ```sh
-sunset-launcher plugins add chesttracker-0.6.5-sunset-9defaa0.hmod
+sunset-launcher plugins add chesttracker-0.7.0-sunset-9defaa0.hmod
 ```
 
 Restart the game when it finishes.
@@ -83,14 +83,19 @@ default.
 
 ### Commands
 
-The commands are in Spanish:
-
 | Command | What it does |
 | --- | --- |
-| `/ct buscar <text>` | Searches and highlights |
-| `/ct limpiar` | Clears the highlight |
-| `/ct estado` | Shows how much is saved and the state of the sync |
+| `/ct search <text>` | Searches and highlights |
+| `/ct clear` | Clears the highlight |
+| `/ct status` | Shows how much is saved and the state of the sync |
 | `/ct sync` | Syncs now |
+
+They also have Spanish names: `buscar`, `limpiar` and `estado`.
+
+### Language
+
+The menu, messages and settings follow the game's language: Spanish when the game is in Spanish
+(Argentina, Spain or Mexico), and English in any other.
 
 ## Settings
 
@@ -139,7 +144,6 @@ Nothing leaves your computer unless you turn sync on.
 
 ## Known limits
 
-- Some of the menu's text and the commands are only in Spanish. The settings are in English and Spanish.
 - The path only knows the chunks that are loaded. When it finds no way, it goes as near as it can and
   then straight on.
 - The path may take long falls when there is no gentler way down. **Look before you jump.**
@@ -157,6 +161,7 @@ Nothing leaves your computer unless you turn sync on.
 | `src/style.rs`, `src/path.rs` | Highlights and the path |
 | `src/ui.rs`, `src/look.rs` | The menu |
 | `src/sync.rs`, `src/http.rs` | The CMSync v2 client |
+| `src/words.rs` | The texts in Spanish; the code has them in English |
 | `src/mixins/page_hook.rs` | Opens the menu from the options page |
 | `src/shots.rs` | Tests that draw every page and press its buttons |
 
@@ -180,6 +185,8 @@ The images above are drawn by the tests, not captured in game.
 - [Sora](https://github.com/sora-xor/sora-font) typeface, SIL Open Font License 1.1.
 - [Lucide](https://lucide.dev) icons, ISC License.
 
-The font and icon licences are in `assets/chesttracker/licenses/`.
+## License
+
+[MIT](LICENSE). The font and icons keep their own licences, in `assets/chesttracker/licenses/`.
 
 Not affiliated with Mojang, Microsoft, Horizon or Sunset.
