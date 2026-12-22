@@ -1,0 +1,24 @@
+id = "chesttracker"
+name = "Chest Tracker"
+version = "0.6.5"
+description = "Remembers what is in every container you open, searches it (shulkers and item components included), highlights the matches in the world, and syncs with other players through a CMSync v2 server."
+authors = ["aioros"]
+# A native mod (Sunset plugin): Rust in src/, compiled by the launcher against the game build [native] pins.
+api = "0.2"
+side = "client"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "9defaa04337e68d6f368842491834af7bc5727f9"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[[native.mixin]]
+id = "page"
+target = "horizon_client::game::native_hooks::Game<'_>::native_settings_refresh"
+kind = "HEAD"
+helper = "src/mixins/page_hook.rs"
+bindings = [
+  { name = "game", ty = "&mut Game<'_>", value = "&mut *self" },
+  { name = "i", ty = "usize", value = "i" },
+]

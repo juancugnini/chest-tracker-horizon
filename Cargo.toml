@@ -1,0 +1,12 @@
+[package]
+name = "mod-chesttracker"
+version = "0.6.5"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The game's API crate. Sunset's launcher builds plugins against its own copy of the exact build
+# the [native] pins in horizon-mod.toml name; for local checks, .horizon points at that build's API.
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
+# Same version as the game's own lock. No HTTP crate: a TLS one brings a native library, which a plugin can't.
+serde_json = "1"
