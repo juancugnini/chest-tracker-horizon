@@ -53,7 +53,7 @@ minutes. Native mods run **outside any sandbox**, with your user's rights: insta
 ### Sunset
 
 ```sh
-sunset-launcher plugins add chesttracker-0.7.0-sunset-9defaa0.hmod
+sunset-launcher plugins add chesttracker-0.7.1-sunset-9defaa0.hmod
 ```
 
 Restart the game when it finishes.

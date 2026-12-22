@@ -10,8 +10,9 @@ const COLORS: [&str; 6] = ["plain", "rainbow", "galaxy", "fire", "ocean", "neon"
 /// How high a beam goes.
 const BEAM: f64 = 48.0;
 /// What one view can draw, of lines and of quads; a batch over it isn't drawn at all.
-/// The trails take some of it.
-const LIMIT: usize = 4096 - 3 * crate::path::ANTS;
+/// The trails take some of it, and some is left for other mods, who share it (SunMap's beams).
+const LIMIT: usize = 4096 - 3 * crate::path::ANTS - OTHERS;
+const OTHERS: usize = 900;
 /// Pieces an edge is cut into for its colours to flow: as many as still fit.
 const DETAIL: [usize; 4] = [8, 4, 2, 1];
 /// The corners of a box in a closed walk along its edges.
