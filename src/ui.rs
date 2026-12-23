@@ -15,6 +15,8 @@ use crate::look::{self, Look, Rect, inside, over};
 use crate::{ID, State, center, distance, is_ender, item, style, sync};
 
 const CELL: f32 = 20.0;
+/// A slot of a shulker box's preview.
+const SLOT: f32 = 18.0;
 const CHIP: f32 = 14.0;
 const GAP: f32 = 6.0;
 
@@ -135,6 +137,8 @@ pub struct Screens {
     /// The field a press began in.
     selecting: Option<WidgetId>,
     totals: Vec<Total>,
+    /// The item of the grid under the mouse.
+    hovered: Option<usize>,
     shown: Option<Shown>,
     scroll: f32,
     /// Whose ender chest is shown (its key); None for everyone's.
@@ -172,6 +176,12 @@ pub fn short(n: i64) -> String {
         1000..=999_499 => with(n as f64 / 1e3, "k"),
         _ => with(n as f64 / 1e6, "M"),
     }
+}
+
+/// How many rows of nine show these slots: a shulker box's three, or up to six for a bigger box.
+/// None without items.
+fn slot_rows(slots: impl Iterator<Item = usize>) -> Option<usize> {
+    slots.max().map(|last| (last / 9 + 1).clamp(3, 6))
 }
 
 /// The plain words of a text component.
@@ -343,6 +353,7 @@ impl State {
     pub fn draw_screen(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, mouse: [f32; 2]) {
         crate::words::follow(host);
         self.screens.hots.clear();
+        self.screens.hovered = None;
         self.screens.sliders.clear();
         self.screens.fields.clear();
         let [w, h] = draw.size();
@@ -367,9 +378,34 @@ impl State {
         }
         let area = [x, py + 34.0, cw, ph - 42.0];
         let tip = if page.searches() { self.draw_items(look, area) } else { self.draw_cards(look, area) };
-        if !tip.is_empty() {
+        if !tip.is_empty() && !self.draw_contents(look, &tip) {
             look.tooltip(&tip);
         }
+    }
+
+    /// The tooltip of a shulker box with items, with its slots as they are inside; false when the
+    /// mouse is on anything else.
+    fn draw_contents(&self, look: &mut Look, tip: &[String]) -> bool {
+        let hovered = self.screens.hovered.and_then(|n| self.screens.totals.get(n));
+        let Some(kind) = hovered.and_then(|t| self.index.kind(&t.kind)) else { return false };
+        let Some(rows) = slot_rows(kind.contents.iter().map(|c| c.0)) else { return false };
+        let [x, y] = look.tooltip_around(tip, [9.0 * SLOT, rows as f32 * SLOT]);
+        let place = |slot: usize| [x + (slot % 9) as f32 * SLOT, y + (slot / 9) as f32 * SLOT];
+        for slot in 0..rows * 9 {
+            let [sx, sy] = place(slot);
+            look.rounded([sx + 0.5, sy + 0.5, SLOT - 1.0, SLOT - 1.0], 2.0, look::FIELD);
+        }
+        for (slot, count, kind) in kind.contents.iter().filter(|c| c.0 < rows * 9) {
+            let [sx, sy] = place(*slot);
+            match self.index.kind(kind).and_then(|k| k.stack.as_ref()) {
+                Some(stack) => {
+                    let count = if *count > 1 { short(*count) } else { String::new() };
+                    look.draw.gui_draw_item_with(stack, [sx + 1.0, sy + 1.0], Some(&count));
+                }
+                None => look.text("?", [sx + 6.0, sy + 5.0], 0xFFFF5555, true),
+            }
+        }
+        true
     }
 
     fn draw_sidebar(&mut self, look: &mut Look, [x, y, w, h]: Rect) {
@@ -682,6 +718,7 @@ impl State {
         let _ = look.draw.pop_clip();
         look.scroll_bar([x, area[1], w, area[3]], content, self.screens.scroll);
         let coords = look.host.setting_bool("show_coords").unwrap_or(false);
+        self.screens.hovered = hovered;
         hovered.map(|n| self.item_tip(n, coords)).unwrap_or_default()
     }
 
@@ -1081,6 +1118,15 @@ mod tests {
         for (n, s) in [(64, "64"), (999, "999"), (1234, "1.2k"), (34_500, "34k"), (999_499, "999k"), (1_500_000, "1.5M")] {
             assert_eq!(short(n), s);
         }
+    }
+
+    #[test]
+    fn a_preview_has_the_rows_of_its_box() {
+        assert_eq!(slot_rows([].into_iter()), None);
+        assert_eq!(slot_rows([0].into_iter()), Some(3));
+        assert_eq!(slot_rows([26, 3].into_iter()), Some(3));
+        assert_eq!(slot_rows([27].into_iter()), Some(4));
+        assert_eq!(slot_rows([usize::MAX].into_iter()), Some(6));
     }
 
     #[test]

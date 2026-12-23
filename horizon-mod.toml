@@ -1,6 +1,6 @@
 id = "chesttracker"
 name = "Chest Tracker"
-version = "0.7.1"
+version = "0.8.0"
 description = "Remembers what is in every container you open, searches it (shulkers and item components included), highlights the matches in the world, and syncs with other players through a CMSync v2 server."
 authors = ["aioros"]
 # A native mod (Sunset plugin): Rust in src/, compiled by the launcher against the game build [native] pins.

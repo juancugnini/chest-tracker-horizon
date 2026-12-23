@@ -18,6 +18,7 @@ CMSync v2 server.
   take out is forgotten at once. A container that is broken is removed from the list.
 - **Deep search.** By name, enchantment, potion or any other item component, also inside shulker boxes
   and bundles.
+- **Shulker box preview.** Hover a shulker box in the menu to see what it holds, slot by slot.
 - **Highlights in the world**, in eight styles (box and fill, outline, fill, corners, light beam, glow,
   scanner, running lights) and six palettes (plain, rainbow, galaxy, fire, ocean, neon), through walls
   or only in plain sight. They clear themselves after a time you choose.
@@ -38,7 +39,7 @@ A native mod is compiled for one exact build of the client, so the package has t
 | Client | Build | Status |
 | --- | --- | --- |
 | Sunset (Minecraft 26.3) | `9defaa0` | Installed and in use |
-| Horizon Nightly 2026-12-20 (Minecraft 26.3) | `c666da0` | Compiles and passes the tests; **not yet tried in game** |
+| Horizon Nightly 2026-12-20 (Minecraft 26.3) | `c666da0` | Earlier versions compile and pass the tests; 0.8.0 **not yet compiled there, nor tried in game** |
 
 Sync also needs the `curl` program, which most systems already have. Only Linux has been tried.
 
@@ -53,7 +54,7 @@ minutes. Native mods run **outside any sandbox**, with your user's rights: insta
 ### Sunset
 
 ```sh
-sunset-launcher plugins add chesttracker-0.7.1-sunset-9defaa0.hmod
+sunset-launcher plugins add chesttracker-0.8.0-sunset-9defaa0.hmod
 ```
 
 Restart the game when it finishes.

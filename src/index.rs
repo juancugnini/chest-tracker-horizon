@@ -13,6 +13,8 @@ pub struct Kind {
     pub stack: Option<ItemStack>,
     pub name: String,
     pub words: String,
+    /// What a shulker box holds: slot, how many and which kind.
+    pub contents: Vec<(usize, i64, Arc<str>)>,
 }
 
 pub struct Entry {
@@ -86,8 +88,15 @@ impl Index {
             words.push(' ');
             words += &item::plain(&host.hover_name(&ItemStack::of(s.item())));
         }
+        let contents = item::placed_contents(value)
+            .iter()
+            .map(|i| {
+                let number = |key: &str| i.get(key).and_then(Value::as_i64);
+                (number("slot").map_or(usize::MAX, |s| s as usize), number("count").unwrap_or(1), self.learn(host, i))
+            })
+            .collect();
         let k: Arc<str> = id.into();
-        self.kinds.insert(k.clone(), Kind { stack, name, words });
+        self.kinds.insert(k.clone(), Kind { stack, name, words, contents });
         k
     }
 

@@ -236,6 +236,22 @@ impl<'a> Look<'a> {
         let _ = self.draw.gui_tooltip(&lines, self.mouse);
     }
 
+    /// A tooltip with room for something `body` big under its first line; gives where that goes.
+    pub fn tooltip_around(&mut self, lines: &[String], body: [f32; 2]) -> [f32; 2] {
+        const PAD: f32 = 6.0;
+        const LINE_H: f32 = 10.0;
+        let text = lines.iter().enumerate().map(|(i, l)| self.width(l, i == 0)).fold(body[0], f32::max);
+        let size = [text + 2.0 * PAD, lines.len() as f32 * LINE_H + body[1] + 2.0 * PAD + 4.0];
+        let [x, y] = beside(self.mouse, size, self.draw.size());
+        self.bordered([x, y, size[0], size[1]], 4.0, PICKED_EDGE, PANEL);
+        let mut at = y + PAD;
+        for (i, line) in lines.iter().enumerate() {
+            self.text(line, [x + PAD, at], if i == 0 { BRIGHT } else { TEXT }, i == 0);
+            at += LINE_H + if i == 0 { body[1] + 4.0 } else { 0.0 };
+        }
+        [x + PAD, y + PAD + LINE_H + 1.0]
+    }
+
     /// A thin line between two points, `width` in screen pixels.
     pub fn stroke(&mut self, a: [f32; 2], b: [f32; 2], width: f32, color: u32) {
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
@@ -246,6 +262,16 @@ impl<'a> Look<'a> {
             self.draw.quad([[a[0] + nx, a[1] + ny], [a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny]], color);
         }
     }
+}
+
+/// Where a tooltip goes: right of the mouse, or left when it doesn't fit, and never off the screen.
+fn beside(mouse: [f32; 2], size: [f32; 2], screen: [f32; 2]) -> [f32; 2] {
+    let mut x = mouse[0] + 12.0;
+    if x + size[0] > screen[0] - 4.0 {
+        x = mouse[0] - 12.0 - size[0];
+    }
+    let fit = |v: f32, i: usize| v.min(screen[i] - size[i] - 4.0).max(4.0).round();
+    [fit(x, 0), fit(mouse[1] - 12.0, 1)]
 }
 
 /// Hue (0 to 360) and saturation (0 to 1) of a colour.
@@ -293,6 +319,14 @@ mod tests {
         let offline = profile("b50ad385-829d-3141-a216-7e7d7539ba7f", Some("Notch"));
         assert_eq!((offline.id, offline.name.as_deref()), (None, Some("Notch")));
         assert_eq!(profile("x", Some("no es un nick")).name, None);
+    }
+
+    #[test]
+    fn tooltips_stay_on_the_screen() {
+        let screen = [400.0, 240.0];
+        assert_eq!(beside([50.0, 50.0], [170.0, 100.0], screen), [62.0, 38.0]);
+        assert_eq!(beside([350.0, 230.0], [170.0, 100.0], screen), [168.0, 136.0]);
+        assert_eq!(beside([200.0, 5.0], [300.0, 100.0], screen), [4.0, 4.0]);
     }
 
     #[test]
